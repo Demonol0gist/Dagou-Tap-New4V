@@ -16,6 +16,7 @@ import { setFlashZoneCallback } from '../engine/input/InputQueue'
 import { getBeatPosition } from '../engine/audio/Scheduler'
 import { setBeatP, beatP, fxFrame, spawnEffect } from '../engine/effects/EffectEngine'
 import { CREATOR_MID, CREATOR_URL, FEATURED_BVID, FEATURED_VIDEO_URL } from '../constants/navigation'
+import { loadBgmFromFile, removeCustomBgm, restoreCustomBgm, hasBgm } from '../engine/audio/CustomBgm'
 
 // ── Composables ──
 const audio = useAudio()
@@ -23,6 +24,9 @@ const interaction = useInteraction()
 const dog = useDogAnimation()
 const rhythm = useRhythm()
 const controls = useControls()
+
+// ── 自定义 BGM 状态 ──
+const hasCustomBgm = ref(hasBgm())
 
 // ── Refs ──
 const stageEl = ref<HTMLElement | null>(null)
@@ -73,6 +77,21 @@ interaction.setHideControlsCallback(() => {
   controls.hideControlsUntilIdle()
 })
 
+// ── 自定义 BGM ──
+async function onUploadBgm(file: File) {
+  try {
+    await loadBgmFromFile(file) // 内部已调用 playCustomBgm()
+    hasCustomBgm.value = true
+  } catch (err) {
+    console.error('[大狗Tap] BGM 上传失败:', err)
+  }
+}
+
+async function onRemoveBgm() {
+  await removeCustomBgm()
+  hasCustomBgm.value = false
+}
+
 // ── 指针事件 ──
 function onPointerDown(e: PointerEvent) {
   const target = e.target as Element
@@ -97,6 +116,8 @@ async function startApp() {
   loadingText.value = '狗 叫 加 载 中 …'
   try {
     await audio.start(dog.lockMouth, dog.unlockMouth, dog.openMouth)
+    // 尝试恢复已保存的自定义 BGM（内部自动播放）
+    restoreCustomBgm().then(ok => { hasCustomBgm.value = ok })
     overlayVisible.value = false
     controls.hideControlsUntilIdle()
   } catch (err) {
@@ -234,9 +255,12 @@ onUnmounted(() => {
       :visible="controls.controlsVisible.value"
       :bgm-muted="audio.bgmMuted.value"
       :sfx-muted="audio.sfxMuted.value"
+      :has-custom-bgm="hasCustomBgm"
       @toggle-music="audio.toggleMusic"
       @toggle-sound-effects="audio.toggleSoundEffects"
       @open-video="openFeaturedVideo"
+      @upload-bgm="onUploadBgm"
+      @remove-bgm="onRemoveBgm"
     />
     <AuthorLink v-show="!audio.started.value" ref="authorLinkComp" />
     <div v-show="audio.started.value" class="fork-credit">Fork By Demonologist</div>

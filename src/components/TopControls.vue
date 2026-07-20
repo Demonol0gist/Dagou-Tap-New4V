@@ -6,17 +6,44 @@ const props = defineProps<{
   visible: boolean
   bgmMuted: boolean
   sfxMuted: boolean
+  hasCustomBgm: boolean
 }>()
 
 const emit = defineEmits<{
   toggleMusic: []
   toggleSoundEffects: []
   openVideo: []
-  pointerEnter: [e: PointerEvent]
+  uploadBgm: [file: File]
+  removeBgm: []
 }>()
 
 const musicAriaLabel = computed(() => `${props.bgmMuted ? '开启' : '关闭'}音乐`)
 const sfxAriaLabel = computed(() => `${props.sfxMuted ? '开启' : '关闭'}音效`)
+const bgmAriaLabel = computed(() => props.hasCustomBgm ? '移除自定义背景音乐' : '上传自定义背景音乐')
+
+function onBgmClick() {
+  if (props.hasCustomBgm) {
+    emit('removeBgm')
+    return
+  }
+  // 动态创建 file input，比模板 ref 更可靠
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = 'audio/*'
+  input.onchange = () => {
+    const file = input.files?.[0]
+    if (file) emit('uploadBgm', file)
+    input.remove()
+  }
+  input.oncancel = () => input.remove() // 用户取消选择
+  // 监听焦点回到窗口（用户取消选择的情况）
+  const onFocus = () => {
+    window.removeEventListener('focus', onFocus)
+    setTimeout(() => input.remove(), 500)
+  }
+  window.addEventListener('focus', onFocus)
+  input.click()
+}
 </script>
 
 <template>
@@ -50,6 +77,20 @@ const sfxAriaLabel = computed(() => `${props.sfxMuted ? '开启' : '关闭'}音�
           <path class="mute-slash" d="M4 3l16 18" />
         </svg>
         <span>音效</span>
+      </ControlButton>
+      <ControlButton
+        :muted="hasCustomBgm"
+        :aria-label="bgmAriaLabel"
+        style="--btn-edge: rgba(255, 180, 0, .88); color: #765f41"
+        @click="onBgmClick"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 18V5l10-2v13" />
+          <circle cx="6" cy="18" r="3" />
+          <circle cx="16" cy="16" r="3" />
+          <path v-if="hasCustomBgm" class="mute-slash" d="M4 3l16 18" />
+        </svg>
+        <span>BGM</span>
       </ControlButton>
     </div>
     <ControlButton
