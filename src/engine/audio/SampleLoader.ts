@@ -25,8 +25,8 @@ export async function loadSamples(): Promise<void> {
 
   const names: SampleName[] = ['da', 'gou', 'jiao']
   for (const name of names) {
-    const response = await fetch(`/audio/${name}.wav`)
-    if (!response.ok) throw new Error(`Failed to load /audio/${name}.wav`)
+    const response = await fetch(`${import.meta.env.BASE_URL}audio/${name}.wav`)
+    if (!response.ok) throw new Error(`Failed to load audio/${name}.wav`)
     const arrayBuffer = await response.arrayBuffer()
     buffers[name] = await graph.ctx.decodeAudioData(arrayBuffer)
 
