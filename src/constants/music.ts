@@ -35,7 +35,7 @@ export const BARK_SOURCE_MIDI: Record<string, number> = Object.freeze({
 // A 自然小调七声音阶（A–B–C–D–E–F–G），左高右低排列。
 export const BARK_TARGET_MIDI: Record<string, readonly number[]> = Object.freeze({
   da:   Object.freeze([79, 77, 76, 74, 72, 71, 69]),  // G5,F5,E5,D5,C5,B4,A4
-  gou:  Object.freeze([79, 77, 76, 74, 72, 71, 69]),  // G5,F5,E5,D5,C5,B4,A4
+  gou:  Object.freeze([77, 76, 74, 72, 71, 69, 67]),  // F5,E5,D5,C5,B4,A4,G4
   jiao: Object.freeze([79, 77, 76, 74, 72, 71, 69]),  // G5,F5,E5,D5,C5,B4,A4
 })
 
