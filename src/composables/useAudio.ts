@@ -3,7 +3,7 @@
  * ============================================================ */
 
 import { ref, readonly } from 'vue'
-import { initAudio, getAudioGraph, setBusMuted, setMasterMuted } from '../engine/audio/AudioEngine'
+import { initAudio, getAudioGraph, setBusMuted, setMasterMuted, resumeContext } from '../engine/audio/AudioEngine'
 import { loadSamples } from '../engine/audio/SampleLoader'
 import { startScheduler } from '../engine/audio/Scheduler'
 import { setMouthCallbacks, updateSustainClaims, liveVoices, forceStopVoice } from '../engine/audio/SamplePlayer'
@@ -14,8 +14,8 @@ const bgmMuted = ref(false)
 const sfxMuted = ref(false)
 const navigationMuted = ref(false)
 const loading = ref(false)
+const lastError = ref('')
 
-// 从 sessionStorage 恢复导航静音状态
 try {
   navigationMuted.value = window.sessionStorage.getItem('dagou-navigation-muted') === '1'
 } catch { /* ignore */ }
@@ -51,18 +51,33 @@ export function useAudio() {
     setBusMute('sfx', sfxMuted.value)
   }
 
+  function ensureContextRunning(): boolean {
+    const graph = getAudioGraph()
+    if (!graph) return false
+    if (graph.ctx.state === 'running') return true
+    graph.ctx.resume()
+    return graph.ctx.state === 'running'
+  }
+
   async function start(
     mouthLock: (v: Voice) => void,
     mouthUnlock: (v: Voice, ms: number) => void,
     mouthOpen: (ms: number) => void
   ): Promise<void> {
-    if (started.value || loading.value) return // 防止重复启动
+    if (started.value || loading.value) return
     loading.value = true
+    lastError.value = ''
 
     try {
       initAudio(navigationMuted.value)
       const graph = getAudioGraph()!
-      if (graph.ctx.state === 'suspended') await graph.ctx.resume()
+
+      // 无条件尝试恢复 AudioContext
+      const state = await resumeContext()
+      if (state !== 'running') {
+        throw new Error(`AudioContext 无法启动 (状态: ${state})`)
+      }
+
       await loadSamples()
 
       setBusMute('bgm', false)
@@ -73,7 +88,9 @@ export function useAudio() {
 
       started.value = true
     } catch (err) {
-      console.error('[大狗Tap] 音频加载失败:', err)
+      const msg = err instanceof Error ? err.message : String(err)
+      console.error('[大狗Tap] 音频加载失败:', msg)
+      lastError.value = msg
       throw err
     } finally {
       loading.value = false
@@ -94,6 +111,7 @@ export function useAudio() {
     sfxMuted: readonly(sfxMuted),
     navigationMuted: readonly(navigationMuted),
     loading: readonly(loading),
+    lastError: readonly(lastError),
     start,
     toggleMusic,
     toggleSoundEffects,
@@ -101,5 +119,6 @@ export function useAudio() {
     restoreAfterNavigation,
     tickSustainClaims,
     stopAll,
+    ensureContextRunning,
   }
 }

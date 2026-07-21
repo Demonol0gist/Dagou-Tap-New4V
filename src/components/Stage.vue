@@ -98,6 +98,11 @@ function onPointerDown(e: PointerEvent) {
   if (target?.closest('#music-toggle, #sfx-toggle')) return
   audio.restoreAfterNavigation()
 
+  // 兜底：如果 AudioContext 被浏览器挂起，尝试恢复
+  if (audio.started.value && !audio.ensureContextRunning()) {
+    return
+  }
+
   if (!audio.started.value) {
     interaction.handlePointerDown(stageEl.value!, e, false)
     startApp()
@@ -122,7 +127,7 @@ async function startApp() {
     controls.hideControlsUntilIdle()
   } catch (err) {
     console.error('[大狗Tap] 启动失败:', err)
-    loadingText.value = '加 载 失 败 · 点 击 重 试'
+    loadingText.value = '加 载 失 败 · ' + (audio.lastError.value || '点 击 重 试')
   }
 }
 
